@@ -27,19 +27,25 @@ public class AccountRepository {
         this.db = db;
     }
 
-    /** Create a new account and return it with its generated ID. */
+    /** Create a new account with no owner (backward compatible). */
     public Account create(String name, BigDecimal initialBalance) throws SQLException {
+        return create(name, initialBalance, 0);
+    }
+
+    /** Create a new account owned by the given user. */
+    public Account create(String name, BigDecimal initialBalance, int ownerId) throws SQLException {
         BigDecimal bal = MoneyUtils.normalize(initialBalance);
-        String sql = "INSERT INTO accounts (name, balance) VALUES (?, ?)";
+        String sql = "INSERT INTO accounts (name, balance, owner_id) VALUES (?, ?, ?)";
         synchronized (db) {
             try (PreparedStatement ps = db.getConnection().prepareStatement(sql,
                     Statement.RETURN_GENERATED_KEYS)) {
                 ps.setString(1, name);
                 ps.setString(2, bal.toPlainString());
+                ps.setInt(3, ownerId);
                 ps.executeUpdate();
                 try (ResultSet keys = ps.getGeneratedKeys()) {
                     keys.next();
-                    return new Account(keys.getInt(1), name, bal);
+                    return new Account(keys.getInt(1), name, bal, ownerId);
                 }
             }
         }
@@ -47,7 +53,7 @@ public class AccountRepository {
 
     /** Find an account by ID, or empty if it doesn't exist. */
     public Optional<Account> findById(int id) throws SQLException {
-        String sql = "SELECT id, name, balance FROM accounts WHERE id = ?";
+        String sql = "SELECT id, name, balance, owner_id FROM accounts WHERE id = ?";
         synchronized (db) {
             try (PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
                 ps.setInt(1, id);
@@ -63,13 +69,30 @@ public class AccountRepository {
 
     /** List every account. */
     public List<Account> findAll() throws SQLException {
-        String sql = "SELECT id, name, balance FROM accounts ORDER BY id";
+        String sql = "SELECT id, name, balance, owner_id FROM accounts ORDER BY id";
         List<Account> accounts = new ArrayList<>();
         synchronized (db) {
             try (Statement stmt = db.getConnection().createStatement();
                  ResultSet rs = stmt.executeQuery(sql)) {
                 while (rs.next()) {
                     accounts.add(mapRow(rs));
+                }
+            }
+        }
+        return accounts;
+    }
+
+    /** List accounts owned by a specific user. */
+    public List<Account> findByOwner(int ownerId) throws SQLException {
+        String sql = "SELECT id, name, balance, owner_id FROM accounts WHERE owner_id = ? ORDER BY id";
+        List<Account> accounts = new ArrayList<>();
+        synchronized (db) {
+            try (PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
+                ps.setInt(1, ownerId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        accounts.add(mapRow(rs));
+                    }
                 }
             }
         }
@@ -118,7 +141,8 @@ public class AccountRepository {
         return new Account(
                 rs.getInt("id"),
                 rs.getString("name"),
-                new BigDecimal(rs.getString("balance"))
+                new BigDecimal(rs.getString("balance")),
+                rs.getInt("owner_id")
         );
     }
 }

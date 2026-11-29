@@ -2,6 +2,7 @@ package com.banking.database;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.logging.Level;
@@ -98,10 +99,20 @@ public class DatabaseManager {
     private void createTables() throws SQLException {
         try (Statement stmt = connection.createStatement()) {
             stmt.execute("""
+                CREATE TABLE IF NOT EXISTS users (
+                    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username      TEXT    NOT NULL UNIQUE,
+                    password_hash TEXT    NOT NULL,
+                    created_at    INTEGER NOT NULL
+                )
+                """);
+
+            stmt.execute("""
                 CREATE TABLE IF NOT EXISTS accounts (
-                    id      INTEGER PRIMARY KEY AUTOINCREMENT,
-                    name    TEXT    NOT NULL,
-                    balance TEXT    NOT NULL DEFAULT '0.00'
+                    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name     TEXT    NOT NULL,
+                    balance  TEXT    NOT NULL DEFAULT '0.00',
+                    owner_id INTEGER NOT NULL DEFAULT 0
                 )
                 """);
 
@@ -116,6 +127,19 @@ public class DatabaseManager {
                 )
                 """);
         }
+        migrateSchema();
         LOG.info("Database tables verified / created.");
+    }
+
+    private void migrateSchema() throws SQLException {
+        try (ResultSet rs = connection.getMetaData()
+                .getColumns(null, null, "accounts", "owner_id")) {
+            if (!rs.next()) {
+                try (Statement stmt = connection.createStatement()) {
+                    stmt.execute("ALTER TABLE accounts ADD COLUMN owner_id INTEGER NOT NULL DEFAULT 0");
+                }
+                LOG.info("Migrated accounts table: added owner_id column.");
+            }
+        }
     }
 }

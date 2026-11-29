@@ -1,33 +1,28 @@
 package com.banking.server;
 
 import com.banking.protocol.CommandParser;
+import com.banking.service.AuthService;
+import com.banking.service.BankingService;
 
 import java.io.*;
 import java.net.Socket;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/**
- * Handles a single client's TCP session.
- *
- * Each connected client gets its own ClientHandler running in a thread
- * from the ExecutorService pool. It reads lines from the socket, passes
- * them to CommandParser, and writes the response back.
- *
- * The session ends when the client sends QUIT, disconnects, or an
- * unrecoverable I/O error occurs.
- */
 public class ClientHandler implements Runnable {
 
     private static final Logger LOG = Logger.getLogger(ClientHandler.class.getName());
 
     private final Socket socket;
-    private final CommandParser parser;
+    private final BankingService bankingService;
+    private final AuthService authService;
     private final int clientId;
 
-    public ClientHandler(Socket socket, CommandParser parser, int clientId) {
+    public ClientHandler(Socket socket, BankingService bankingService,
+                         AuthService authService, int clientId) {
         this.socket = socket;
-        this.parser = parser;
+        this.bankingService = bankingService;
+        this.authService = authService;
         this.clientId = clientId;
     }
 
@@ -36,13 +31,15 @@ public class ClientHandler implements Runnable {
         String clientAddr = socket.getRemoteSocketAddress().toString();
         LOG.info(String.format("[Client#%d] Connected from %s", clientId, clientAddr));
 
+        CommandParser parser = new CommandParser(bankingService, authService);
+
         try (BufferedReader in = new BufferedReader(
                      new InputStreamReader(socket.getInputStream()));
              PrintWriter out = new PrintWriter(
                      new OutputStreamWriter(socket.getOutputStream()), true)) {
 
-            out.println("WELCOME Online Banking Server v1.0.0");
-            out.println("Type commands or QUIT to disconnect.");
+            out.println("WELCOME Online Banking Server v2.0.0");
+            out.println("Please REGISTER or LOGIN to continue.");
             out.println("END");
 
             String line;
@@ -52,11 +49,11 @@ public class ClientHandler implements Runnable {
                     continue;
                 }
 
-                LOG.info(String.format("[Client#%d] >> %s", clientId, trimmed));
+                LOG.info(String.format("[Client#%d] >> %s", clientId,
+                        maskPassword(trimmed)));
 
                 String response = parser.execute(trimmed);
                 if (response == null) {
-                    // QUIT command
                     out.println("OK Goodbye!");
                     out.println("END");
                     LOG.info(String.format("[Client#%d] Disconnected (QUIT)", clientId));
@@ -80,5 +77,16 @@ public class ClientHandler implements Runnable {
                 LOG.log(Level.FINE, "Error closing socket", e);
             }
         }
+    }
+
+    private String maskPassword(String input) {
+        String upper = input.trim().toUpperCase();
+        if (upper.startsWith("REGISTER ") || upper.startsWith("LOGIN ")) {
+            String[] parts = input.trim().split("\\s+");
+            if (parts.length >= 3) {
+                return parts[0] + " " + parts[1] + " ****";
+            }
+        }
+        return input;
     }
 }

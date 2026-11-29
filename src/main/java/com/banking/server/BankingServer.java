@@ -1,7 +1,7 @@
 package com.banking.server;
 
 import com.banking.database.DatabaseManager;
-import com.banking.protocol.CommandParser;
+import com.banking.service.AuthService;
 import com.banking.service.BankingService;
 
 import java.io.IOException;
@@ -14,24 +14,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/**
- * TCP banking server entry point.
- *
- * HOW IT WORKS
- * ------------
- * 1. Opens a ServerSocket on the configured port (default 5000).
- * 2. Initialises the SQLite database (creates tables if first run).
- * 3. Enters an accept loop: each incoming client connection is wrapped
- *    in a ClientHandler and submitted to an ExecutorService thread pool.
- * 4. On shutdown (Ctrl-C or SIGTERM), the shutdown hook closes the
- *    server socket, waits for active clients to finish, and closes the
- *    database.
- *
- * USAGE
- *   java -jar banking-server.jar [port]
- *   Default port: 5000
- *   Database file: banking.db (created in working directory)
- */
 public class BankingServer {
 
     private static final Logger LOG = Logger.getLogger(BankingServer.class.getName());
@@ -42,7 +24,7 @@ public class BankingServer {
     private final int port;
     private final DatabaseManager db;
     private final BankingService service;
-    private final CommandParser parser;
+    private final AuthService authService;
     private final ExecutorService threadPool;
     private final AtomicInteger clientCounter = new AtomicInteger(0);
 
@@ -53,16 +35,15 @@ public class BankingServer {
         this.port = port;
         this.db = new DatabaseManager(DB_FILE);
         this.service = new BankingService(db);
-        this.parser = new CommandParser(service);
+        this.authService = new AuthService(db);
         this.threadPool = Executors.newCachedThreadPool();
     }
 
-    /** Constructor for testing — accepts a custom DatabaseManager. */
     public BankingServer(int port, DatabaseManager db) {
         this.port = port;
         this.db = db;
         this.service = new BankingService(db);
-        this.parser = new CommandParser(service);
+        this.authService = new AuthService(db);
         this.threadPool = Executors.newCachedThreadPool();
     }
 
@@ -82,7 +63,8 @@ public class BankingServer {
             try {
                 Socket clientSocket = serverSocket.accept();
                 int clientId = clientCounter.incrementAndGet();
-                threadPool.submit(new ClientHandler(clientSocket, parser, clientId));
+                threadPool.submit(new ClientHandler(
+                        clientSocket, service, authService, clientId));
             } catch (IOException e) {
                 if (running) {
                     LOG.log(Level.WARNING, "Error accepting connection", e);
@@ -127,12 +109,20 @@ public class BankingServer {
         return running;
     }
 
+    public BankingService getService() {
+        return service;
+    }
+
+    public AuthService getAuthService() {
+        return authService;
+    }
+
     private void printBanner() {
         System.out.println();
         System.out.println("╔═══════════════════════════════════════════════╗");
         System.out.println("║                                               ║");
         System.out.println("║   Online Banking Transaction Simulator        ║");
-        System.out.println("║   Server v1.0.0                               ║");
+        System.out.println("║   Server v2.0.0 (with Authentication)         ║");
         System.out.println("║                                               ║");
         System.out.println("║   Port     : " + port + "                              ║");
         System.out.println("║   Database : " + DB_FILE + "                       ║");

@@ -51,15 +51,18 @@ public class BankingService {
         this.transactionRepo = new TransactionRepository(db);
     }
 
+    public AccountRepository getAccountRepo() {
+        return accountRepo;
+    }
+
     // ── Account creation ──────────────────────────────────────────
 
-    /**
-     * CREATE <name> <initial_balance>
-     *
-     * Creates a new bank account. The initial balance must be
-     * non-negative.
-     */
     public Account createAccount(String name, BigDecimal initialBalance)
+            throws BankingException {
+        return createAccount(name, initialBalance, 0);
+    }
+
+    public Account createAccount(String name, BigDecimal initialBalance, int ownerId)
             throws BankingException {
         validateName(name);
         validateNonNegative(initialBalance, "Initial balance");
@@ -70,7 +73,7 @@ public class BankingService {
                 Connection conn = db.getConnection();
                 conn.setAutoCommit(false);
                 try {
-                    Account account = accountRepo.create(name, bal);
+                    Account account = accountRepo.create(name, bal, ownerId);
                     if (bal.compareTo(BigDecimal.ZERO) > 0) {
                         transactionRepo.record(0, account.getId(), bal,
                                 Transaction.Type.DEPOSIT, conn);
@@ -300,6 +303,30 @@ public class BankingService {
             throws BankingException {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
             throw new BankingException(label + " must not be negative");
+        }
+    }
+
+    // ── Ownership enforcement ────────────────────────────────────
+
+    public void verifyOwnership(int accountId, int userId) throws BankingException {
+        try {
+            Account acct = accountRepo.findById(accountId)
+                    .orElseThrow(() -> new BankingException("Account not found: " + accountId));
+            if (acct.getOwnerId() != userId) {
+                throw new BankingException("Access denied: you do not own account " + accountId);
+            }
+        } catch (BankingException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BankingException("Ownership check failed: " + e.getMessage(), e);
+        }
+    }
+
+    public List<Account> getAccountsByOwner(int userId) throws BankingException {
+        try {
+            return accountRepo.findByOwner(userId);
+        } catch (Exception e) {
+            throw new BankingException("Failed to list accounts: " + e.getMessage(), e);
         }
     }
 }

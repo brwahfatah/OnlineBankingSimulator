@@ -165,12 +165,17 @@ public class BankingClient {
         System.out.println("  ┌─────────────────────────────────────────────┐");
         System.out.println("  │            Available Commands                │");
         System.out.println("  ├─────────────────────────────────────────────┤");
+        System.out.println("  │  REGISTER <user> <pass>     - Sign up       │");
+        System.out.println("  │  LOGIN    <user> <pass>     - Log in        │");
+        System.out.println("  │  LOGOUT                     - Log out       │");
+        System.out.println("  ├─────────────────────────────────────────────┤");
         System.out.println("  │  CREATE   <name> <balance>  - New account   │");
         System.out.println("  │  DEPOSIT  <id> <amount>     - Deposit       │");
         System.out.println("  │  WITHDRAW <id> <amount>     - Withdraw      │");
         System.out.println("  │  TRANSFER <from> <to> <amt> - Transfer      │");
         System.out.println("  │  BALANCE  <id>              - Check balance │");
         System.out.println("  │  HISTORY  <id>              - Transactions  │");
+        System.out.println("  │  ACCOUNTS                   - My accounts   │");
         System.out.println("  │  HELP                       - Show menu     │");
         System.out.println("  │  QUIT                       - Disconnect    │");
         System.out.println("  └─────────────────────────────────────────────┘");
