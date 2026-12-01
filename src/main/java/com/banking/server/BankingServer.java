@@ -55,7 +55,8 @@ public class BankingServer {
 
         printBanner();
         LOG.info("Server listening on port " + port);
-
+      
+        //CTRL C
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown,
                 "shutdown-hook"));
 

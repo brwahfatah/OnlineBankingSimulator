@@ -22,3 +22,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Claude Code
+.claude/
+
+# Project guide (local only)
+PROJECT_GUIDE/
